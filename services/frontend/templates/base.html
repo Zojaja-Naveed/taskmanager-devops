@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %} &middot; Task Manager</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('index') }}">Task Manager</a>
+    {% if session.get('username') %}
+    <form method="post" action="{{ url_for('logout') }}" class="account">
+      <span id="current-user">{{ session['username'] }}</span>
+      <button id="logout" class="quiet">Log out</button>
+    </form>
+    {% endif %}
+  </header>
+
+  <main>
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+    <p class="notice" role="alert">{{ message }}</p>
+    {% endfor %}
+    {% if error %}<p class="notice" id="error" role="alert">{{ error }}</p>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer>Version <span id="app-version">{{ app_version }}</span>, served by <span id="pod-name">{{ pod_name }}</span></footer>
+</body>
+</html>

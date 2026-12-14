@@ -1,0 +1,60 @@
+# Runs the whole app on one machine: docker compose up -d --build
+# Passwords and keys come from the .env file, which is never committed.
+name: taskmanager
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: taskapp
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+      POSTGRES_DB: taskapp
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U taskapp -d taskapp"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  user-service:
+    build: ./services/user-service
+    image: taskmanager-user-service:local
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql+psycopg2://taskapp:${POSTGRES_PASSWORD}@db:5432/taskapp
+      SECRET_KEY: ${SECRET_KEY:?set it in .env}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  task-service:
+    build: ./services/task-service
+    image: taskmanager-task-service:local
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql+psycopg2://taskapp:${POSTGRES_PASSWORD}@db:5432/taskapp
+      USER_SERVICE_URL: http://user-service:5001
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # The only service reachable from outside; the rest stay on the Docker network.
+  frontend:
+    build: ./services/frontend
+    image: taskmanager-frontend:local
+    restart: unless-stopped
+    environment:
+      SECRET_KEY: ${SECRET_KEY}
+      USER_SERVICE_URL: http://user-service:5001
+      TASK_SERVICE_URL: http://task-service:5002
+      APP_VERSION: "1.0"
+    ports:
+      - "5000:5000"
+    depends_on:
+      - user-service
+      - task-service
+
+volumes:
+  db-data:

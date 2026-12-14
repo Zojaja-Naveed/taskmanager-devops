@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Tasks{% endblock %}
+{% block content %}
+<h1>Tasks</h1>
+
+<form method="post" action="{{ url_for('add_task') }}" class="add">
+  <label for="title" class="visually-hidden">New task</label>
+  <input id="title" name="title" maxlength="200" placeholder="What needs doing?" autocomplete="off" required autofocus>
+  <button id="add-task">Add task</button>
+</form>
+
+{% if items %}
+<p class="summary"><span id="open-count">{{ items | rejectattr('done') | list | length }}</span> open, <span id="done-count">{{ items | selectattr('done') | list | length }}</span> done</p>
+<ul class="tasks" id="task-list">
+  {% for task in items %}
+  <li class="task{% if task.done %} is-done{% endif %}">
+    <form method="post" action="{{ url_for('set_done', task_id=task.id) }}">
+      <input type="hidden" name="done" value="{{ 'false' if task.done else 'true' }}">
+      <button class="check" aria-label="{{ 'Reopen' if task.done else 'Complete' }}: {{ task.title }}">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>
+      </button>
+    </form>
+    <span class="task-title">{{ task.title }}</span>
+    <form method="post" action="{{ url_for('delete_task', task_id=task.id) }}">
+      <button class="quiet delete" aria-label="Delete: {{ task.title }}">Delete</button>
+    </form>
+  </li>
+  {% endfor %}
+</ul>
+{% elif items is not none %}
+<p class="empty" id="empty">You have no tasks. Type one above and choose Add task.</p>
+{% endif %}
+{% endblock %}
