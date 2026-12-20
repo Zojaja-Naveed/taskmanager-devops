@@ -1,0 +1,25 @@
+# Adds task-service pods when their average CPU use passes 50% of the CPU they
+# request (100m), and removes them when the load drops.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: task-service
+  namespace: taskmanager
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: task-service
+  minReplicas: 2
+  maxReplicas: 5
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 50
+  behavior:
+    scaleDown:
+      # Wait 1 minute before removing pods (the default is 5 minutes).
+      stabilizationWindowSeconds: 60

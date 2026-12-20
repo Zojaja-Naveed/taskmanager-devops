@@ -1,0 +1,5 @@
+# Keeps everything that belongs to the app together, apart from the system.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: taskmanager

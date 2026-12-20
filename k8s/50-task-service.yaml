@@ -1,0 +1,97 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: task-service
+  namespace: taskmanager
+spec:
+  # No "replicas" here: the HorizontalPodAutoscaler decides the number.
+  # Rolling update: start one new pod, wait until it is ready, then stop an
+  # old one. The number of working pods never drops.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: task-service
+  template:
+    metadata:
+      labels:
+        app: task-service
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+        - name: task-service
+          image: zojaja/taskmanager-task-service:1.0
+          ports:
+            - name: http
+              containerPort: 5002
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: POSTGRES_PASSWORD
+            - name: DATABASE_URL
+              value: postgresql+psycopg2://taskapp:$(POSTGRES_PASSWORD)@postgres:5432/taskapp
+            - name: USER_SERVICE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: app-config
+                  key: USER_SERVICE_URL
+          resources:
+            requests:
+              cpu: 100m
+              memory: 80Mi
+            limits:
+              cpu: 250m
+              memory: 160Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          # Gives a new pod up to 2 minutes to start.
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 2
+            failureThreshold: 60
+          # Not ready: the pod gets no traffic.
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+          # Not alive: Kubernetes restarts the container.
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 15
+            timeoutSeconds: 5
+          # Keep serving for a moment while traffic moves to other pods.
+          lifecycle:
+            preStop:
+              exec:
+                command: [sleep, "5"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: task-service
+  namespace: taskmanager
+  labels:
+    app: task-service
+spec:
+  selector:
+    app: task-service
+  ports:
+    - name: http
+      port: 5002
+      targetPort: http

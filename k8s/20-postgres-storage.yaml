@@ -1,0 +1,28 @@
+# PersistentVolume: a real folder on the Minikube machine.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: postgres-pv
+spec:
+  capacity:
+    storage: 1Gi
+  accessModes: [ReadWriteOnce]
+  storageClassName: manual
+  persistentVolumeReclaimPolicy: Retain
+  hostPath:
+    path: /data/taskmanager-postgres # Minikube keeps /data when it restarts
+    type: DirectoryOrCreate
+---
+# PersistentVolumeClaim: the request for storage, matched to the volume above.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-pvc
+  namespace: taskmanager
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: manual
+  volumeName: postgres-pv
+  resources:
+    requests:
+      storage: 1Gi

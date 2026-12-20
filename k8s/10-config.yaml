@@ -1,0 +1,11 @@
+# Settings that are not secret. Passwords are in the Secret "app-secrets",
+# which scripts/deploy.sh creates from the .env file.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+  namespace: taskmanager
+data:
+  # Pods reach each other by Service name; Kubernetes DNS finds the address.
+  USER_SERVICE_URL: http://user-service:5001
+  TASK_SERVICE_URL: http://task-service:5002
