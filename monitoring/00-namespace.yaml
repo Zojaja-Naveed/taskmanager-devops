@@ -1,0 +1,5 @@
+# Monitoring runs in its own namespace, apart from the app it watches.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring

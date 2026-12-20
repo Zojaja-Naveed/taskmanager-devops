@@ -1,0 +1,50 @@
+# Prometheus configuration: what to collect, and how often.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  # 1. CPU and memory of every container. The kubelet on each node measures
+  #    them with its built-in cAdvisor.
+  - job_name: kubernetes-cadvisor
+    scheme: https
+    metrics_path: /metrics/cadvisor
+    authorization:
+      credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+    tls_config:
+      ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+      insecure_skip_verify: true # Minikube's kubelet certificate has no IP name
+    kubernetes_sd_configs:
+      - role: node
+    metric_relabel_configs:
+      # Keep only the metrics the dashboard uses; this saves memory.
+      - source_labels: [__name__]
+        regex: container_cpu_usage_seconds_total|container_memory_working_set_bytes|container_cpu_cfs_(throttled_)?periods_total
+        action: keep
+
+  # 2. The state of Kubernetes objects: replicas, restarts, readiness and the
+  #    autoscaler, as reported by kube-state-metrics.
+  - job_name: kube-state-metrics
+    static_configs:
+      - targets: [kube-state-metrics.monitoring.svc:8080]
+
+  # 3. The app's own numbers (requests and response times) from /metrics on
+  #    every pod behind the frontend, user-service and task-service Services.
+  - job_name: taskmanager
+    kubernetes_sd_configs:
+      - role: endpointslice
+        namespaces:
+          names: [taskmanager]
+    relabel_configs:
+      # Only ports named "http"; PostgreSQL has no /metrics page.
+      - source_labels: [__meta_kubernetes_endpointslice_port_name]
+        regex: http
+        action: keep
+      - source_labels: [__meta_kubernetes_service_name]
+        target_label: service
+      - source_labels: [__meta_kubernetes_pod_name]
+        target_label: pod
+
+  - job_name: prometheus
+    static_configs:
+      - targets: [localhost:9090]
