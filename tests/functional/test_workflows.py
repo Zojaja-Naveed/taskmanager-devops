@@ -3,12 +3,28 @@
 import uuid
 
 import pytest
+from selenium.common.exceptions import WebDriverException
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
 
 PASSWORD = "selenium-test-pass"
 WAIT_SECONDS = 10
+
+
+def page_replaced(old_page):
+    """True once old_page is gone. Chrome reports a page that has just been
+    replaced either as a stale element or, during the switch, as a node that
+    "does not belong to the document"; both mean the new page has loaded."""
+
+    def check(_browser):
+        try:
+            old_page.is_enabled()
+            return False
+        except WebDriverException:  # includes StaleElementReferenceException
+            return True
+
+    return check
 
 
 def new_username():
@@ -36,7 +52,7 @@ class Site:
         """Click something that loads a new page, and wait for that page."""
         old_page = self.browser.find_element(By.TAG_NAME, "html")
         self.browser.find_element(By.CSS_SELECTOR, css).click()
-        WebDriverWait(self.browser, WAIT_SECONDS).until(EC.staleness_of(old_page))
+        WebDriverWait(self.browser, WAIT_SECONDS).until(page_replaced(old_page))
 
     def type(self, element_id, text):
         field = self.browser.find_element(By.ID, element_id)
